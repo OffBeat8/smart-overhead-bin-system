@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Overhead Bin System V8.1</title>
+<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+<style>
+body{margin:0;font-family:Segoe UI,sans-serif;background:#071a2f;color:#fff}
+body:before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,180,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(0,180,255,.06) 1px,transparent 1px);background-size:40px 40px;z-index:-1}
+.header{background:#0b2340;padding:15px;display:flex;justify-content:space-between}
+.main{max-width:1200px;margin:auto;padding:20px}.card{background:rgba(255,255,255,.08);padding:20px;border-radius:16px}
+.page{display:none}.active{display:block}input,select,button{padding:10px;margin:6px 0;border-radius:8px;border:none}input,select{width:100%}button{background:#2563eb;color:#fff;cursor:pointer}
+.seats{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.seat{padding:10px;background:#334155;border-radius:6px;text-align:center;cursor:pointer}.taken{background:#7f1d1d}.selected{background:#22c55e;color:#000}
+.wallet{padding:20px;border-radius:16px;max-width:420px}.apple{background:#374151}.google{background:#34a853}.fob{background:#7c3aed}
+table{width:100%;border-collapse:collapse}td,th{border:1px solid #555;padding:8px}
+</style>
+</head><body>
+<div class='header'><b>Smart Overhead Bin System V8.1</b><div><button onclick="showPage('crew')">Crew</button><button onclick="showPage('adminLogin')">Admin</button></div></div>
+<div class='main'><div class='card'>
+<div id='login' class='page active'><h2>Passenger Login</h2><input id='name' placeholder='Name'><input id='flight' value='BA217'><select id='device'><option>Apple Wallet</option><option>Google Wallet</option><option>RFID Fob</option></select><button onclick='startJourney()'>Continue</button></div>
+<div id='seatPage' class='page'><h2>Select Seat</h2><div id='seatGrid' class='seats'></div></div>
+<div id='walletPage' class='page'><h2>Digital Pass</h2><div id='walletOut'></div><button onclick='tapWallet()'>Tap Wallet</button></div>
+<div id='nfcPage' class='page'><h2>NFC Authentication</h2><div id='nfcStatus'>📱 ➜ 📡 ➜ 🔓 Access Granted</div></div>
+<div id='crew' class='page'><h2>Crew Portal</h2><button>OPEN ALL</button><button>CLOSE ALL</button></div>
+<div id='adminLogin' class='page'><h2>Admin Login</h2><input id='adminUser'><input id='adminPass' type='password'><button onclick='adminLogin()'>Login</button></div>
+<div id='adminPage' class='page'><h2>Admin Dashboard</h2><button onclick='loadAdminData()'>Refresh</button><table><thead><tr><th>Name</th><th>Flight</th><th>Seat</th><th>Type</th></tr></thead><tbody id='adminRows'></tbody></table></div>
+</div></div>
+<script>
+const client=supabase.createClient('https://wlfcshozawumelqnfswy.supabase.co','sb_publishable_XGXYRH_7MBWkTzHm0yy92g_kF7mQrXk');
+let current={};
+function showPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(id).classList.add('active');}
+async function startJourney(){current={name:document.getElementById('name').value,flight:document.getElementById('flight').value,device:document.getElementById('device').value};await loadSeats();showPage('seatPage');}
+async function loadSeats(){const {data}=await client.from('passengers').select('seat');const taken=(data||[]).map(x=>x.seat);const g=document.getElementById('seatGrid');g.innerHTML='';['12A','12B','12C','12D','12E','12F','13A','13B','13C','13D','13E','13F'].forEach(seat=>{const d=document.createElement('div');d.className='seat';d.textContent=seat;if(taken.includes(seat)){d.classList.add('taken')}else{d.onclick=()=>chooseSeat(seat,d)};g.appendChild(d);});}
+async function chooseSeat(seat,el){document.querySelectorAll('.seat').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');const record={passenger_name:current.name,flight_number:current.flight,seat:seat,access_type:current.device,assigned_bin:'D'};const res=await client.from('passengers').insert(record);if(res.error){alert('Database error: '+res.error.message);return;}current.seat=seat;const c=current.device.includes('Apple')?'apple':current.device.includes('Google')?'google':'fob';document.getElementById('walletOut').innerHTML='<div class="wallet '+c+'"><h3>SMART AIR</h3><p>'+current.name+'</p><p>'+current.flight+'</p><p>Seat '+seat+'</p><p>Bin D</p></div>';showPage('walletPage');}
+function tapWallet(){showPage('nfcPage');}
+async function adminLogin(){if(document.getElementById('adminUser').value==='Admin'&&document.getElementById('adminPass').value==='Password'){showPage('adminPage');loadAdminData();}else alert('Invalid login');}
+async function loadAdminData(){const {data,error}=await client.from('passengers').select('*').order('created_at');if(error){alert(error.message);return;}document.getElementById('adminRows').innerHTML=(data||[]).map(r=>'<tr><td>'+r.passenger_name+'</td><td>'+r.flight_number+'</td><td>'+r.seat+'</td><td>'+r.access_type+'</td></tr>').join('');}
+</script></body></html>
